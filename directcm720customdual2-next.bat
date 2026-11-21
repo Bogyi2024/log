@@ -303,8 +303,44 @@ for /f "usebackq delims=" %%A in ("%commands_file%") do (
 move /y "*.rar" "..\source\" >nul 2>&1
 echo Finished executing commands from %commands_file%.
 
+rem --- Optional split ratios (workflow inputs SPLIT_RATIO / SPLIT_RATIO_LOWER) ---
+rem patch_split.py rewrites cropx.py only when those variables hold a valid ratio
+rem such as 2/3 or 0.6. Empty or invalid = no change (cropx.py keeps its 1/2 split).
+> "patch_split.b64" (
+    echo IiIiCnBhdGNoX3NwbGl0LnB5IC0gb3B0aW9uYWwgc3BsaXQgcmF0aW9zIGZvciBjcm9weC5weSAo
+    echo c2V0IGJ5IHRoZSB3b3JrZmxvdykuCgogIFNQTElUX1JBVElPICAgICAgICB1cHBlciBsaW5lIGJv
+    echo dHRvbSBlZGdlIC8gZGVmYXVsdCBzcGxpdCAgKGUuZy4gMS8yLCAyLzMsIDAuNikKICBTUExJVF9S
+    echo QVRJT19MT1dFUiAgd2hlcmUgdGhlIGxvd2VyIGxpbmUgc3RhcnRzIChmcmFjdGlvbiBvZiBpbWFn
+    echo ZSBoZWlnaHQpCgpFbXB0eSBvciBpbnZhbGlkIHZhbHVlcyBjaGFuZ2Ugbm90aGluZyAoY3JvcHgu
+    echo cHkga2VlcHMgaXRzIDEvMiBiZWhhdmlvdXIpLgoiIiIKaW1wb3J0IG9zCmltcG9ydCByZQoKUEFU
+    echo SCA9ICJjcm9weC5weSIKCgpkZWYgcmF0aW8obmFtZSk6CiAgICByYXcgPSBvcy5lbnZpcm9uLmdl
+    echo dChuYW1lLCAiIikuc3RyaXAoKQogICAgbSA9IHJlLmZ1bGxtYXRjaChyIihcZCsoPzpcLlxkKyk/
+    echo KSg/Oi8oXGQrKD86XC5cZCspPykpPyIsIHJhdykKICAgIGlmIG5vdCBtOgogICAgICAgIHJldHVy
+    echo biBOb25lCiAgICBkZW4gPSBmbG9hdChtLmdyb3VwKDIpIG9yIDEpCiAgICBpZiBkZW4gPT0gMDoK
+    echo ICAgICAgICByZXR1cm4gTm9uZQogICAgdmFsdWUgPSBmbG9hdChtLmdyb3VwKDEpKSAvIGRlbgog
+    echo ICAgcmV0dXJuIHZhbHVlIGlmIDAgPCB2YWx1ZSA8IDEgZWxzZSBOb25lCgoKd2l0aCBvcGVuKFBB
+    echo VEgsIGVuY29kaW5nPSJ1dGYtOCIpIGFzIGhhbmRsZToKICAgIHRleHQgPSBoYW5kbGUucmVhZCgp
+    echo Cgp1cHBlciA9IHJhdGlvKCJTUExJVF9SQVRJTyIpCmxvd2VyID0gcmF0aW8oIlNQTElUX1JBVElP
+    echo X0xPV0VSIikKCmlmIHVwcGVyIGlzIG5vdCBOb25lOgogICAgdGV4dCwgbiA9IHJlLnN1Ym4ociJ6
+    echo XHMqPVxzKmhccyovXHMqMiIsICJ6ID0gaW50KGgqJXIpIiAlIHVwcGVyLCB0ZXh0KQogICAgcHJp
+    echo bnQoIlNQTElUX1JBVElPICVyOiBwYXRjaGVkICVkIHBsYWNlKHMpIiAlICh1cHBlciwgbikpCmVs
+    echo c2U6CiAgICBwcmludCgiU1BMSVRfUkFUSU86IGRlZmF1bHQgMS8yIikKCmlmIGxvd2VyIGlzIG5v
+    echo dCBOb25lOgogICAgdGV4dCwgbiA9IHJlLnN1Ym4ociJpbWdcLmNyb3BcKFwoMCxccyp6LFxzKncs
+    echo XHMqaFwpXCkiLAogICAgICAgICAgICAgICAgICAgICAgImltZy5jcm9wKCgwLCBpbnQoaColciks
+    echo IHcsIGgpKSIgJSBsb3dlciwgdGV4dCkKICAgIHByaW50KCJTUExJVF9SQVRJT19MT1dFUiAlcjog
+    echo cGF0Y2hlZCAlZCBwbGFjZShzKSIgJSAobG93ZXIsIG4pKQplbHNlOgogICAgcHJpbnQoIlNQTElU
+    echo X1JBVElPX0xPV0VSOiBub3Qgc2V0IChsb3dlciBzdGFydHMgYXQgdGhlIHNhbWUgc3BsaXQpIikK
+    echo CndpdGggb3BlbihQQVRILCAidyIsIGVuY29kaW5nPSJ1dGYtOCIpIGFzIGhhbmRsZToKICAgIGhh
+    echo bmRsZS53cml0ZSh0ZXh0KQo=
+)
+certutil -f -decode "patch_split.b64" "patch_split.py" >nul || (
+    echo ERROR: Could not create patch_split.py.
+    exit /b 1
+)
+del /q "patch_split.b64" 2>nul
+
 rem Run the existing Python processing chain.
-python sa.py && python unrarx.py && python getsizex.py && python cropx.py && python mainx.py && python merge.py && python getlist.py && python batchx.py
+python sa.py && python unrarx.py && python getsizex.py && python patch_split.py && python cropx.py && python mainx.py && python merge.py && python getlist.py && python batchx.py
 if errorlevel 1 (
     echo ERROR: The processing chain failed. Not sending a receipt email.
     exit /b 1
