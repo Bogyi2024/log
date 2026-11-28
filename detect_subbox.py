@@ -323,6 +323,31 @@ def encode_image_b64(img_path: Path, quality: int = 80) -> str:
         return base64.b64encode(buf.getvalue()).decode("utf-8")
 
 
+def _run_rapidocr_det(ocr_engine, roi_in):
+    """Version-proof RapidOCR text detection (supports text_det, text_detector, and callable fallback)."""
+    det_fn = getattr(ocr_engine, "text_det", None) or getattr(ocr_engine, "text_detector", None)
+    if callable(det_fn):
+        out = det_fn(roi_in)
+        if hasattr(out, "boxes"):
+            return out.boxes
+        if isinstance(out, tuple) and len(out) >= 1:
+            return out[0]
+        return out
+
+    # Fallback: call RapidOCR directly with detection only
+    res, _ = ocr_engine(roi_in, use_det=True, use_cls=False, use_rec=False)
+    if not res:
+        return None
+    # Normalize: res may be list of polygons OR list of [polygon, text, score]
+    boxes = []
+    for item in res:
+        if isinstance(item, (list, tuple)) and len(item) >= 1 and isinstance(item[0], (list, tuple)) and len(item[0]) == 4 and isinstance(item[0][0], (list, tuple)):
+            boxes.append(item[0])
+        else:
+            boxes.append(item)
+    return boxes
+
+
 def _detect_band_with_rapidocr(
     img: np.ndarray,
     ocr_engine,
@@ -345,7 +370,7 @@ def _detect_band_with_rapidocr(
     else:
         roi_in = roi
 
-    dt_boxes, _ = ocr_engine.text_detector(roi_in)
+    dt_boxes = _run_rapidocr_det(ocr_engine, roi_in)
     if dt_boxes is None or len(dt_boxes) == 0:
         return {"found": False, "line_count": 0, "confidence": 0.0, "region": region_name}
 
