@@ -230,6 +230,69 @@ if errorlevel 1 (
     exit /b 1
 )
 
+rem --- Auto-fix odd video dimensions (prevents VSF swscaler Slice parameters error) ---
+> "fix_odd_dims.b64" (
+    echo IiIiCmZpeF9vZGRfZGltcy5weSAtIEF1dG8tZml4IHZpZGVvcyB3aXRoIG9kZCB3aWR0aC9oZWln
+    echo aHQgKGUuZy4gNjkzcHgpIHNvClZpZGVvU3ViRmluZGVyV1hXLmV4ZSAoc3dzY2FsZXIpIGRvZXMg
+    echo bm90IGZhaWwgd2l0aCAiU2xpY2UgcGFyYW1ldGVycyAuLi4gYXJlIGludmFsaWQiLgpWaWRlb3Mg
+    echo d2l0aCBub3JtYWwgZXZlbiBkaW1lbnNpb25zIGFyZSBza2lwcGVkIGltbWVkaWF0ZWx5ICgwcyBv
+    echo dmVyaGVhZCkuCiIiIgppbXBvcnQganNvbgppbXBvcnQgb3MKaW1wb3J0IHNodXRpbAppbXBvcnQg
+    echo c3VicHJvY2VzcwppbXBvcnQgc3lzCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aAoKU09VUkNFX0RJ
+    echo UiA9IFBhdGgob3MuZ2V0ZW52KCJPVVRQVVRfUEFUSCIsICJzb3VyY2UiKSkKVklERU9fRVhUUyA9
+    echo IHsiLm1wNCIsICIubWt2IiwgIi5tNHYifQoKCmRlZiBnZXRfZGltcyh2aWRlb19wYXRoOiBQYXRo
+    echo KToKICAgIGNtZCA9IFsKICAgICAgICAiZmZwcm9iZSIsICItdiIsICJlcnJvciIsICItc2VsZWN0
+    echo X3N0cmVhbXMiLCAidjowIiwKICAgICAgICAiLXNob3dfZW50cmllcyIsICJzdHJlYW09d2lkdGgs
+    echo aGVpZ2h0IiwgIi1vZiIsICJqc29uIiwgc3RyKHZpZGVvX3BhdGgpLAogICAgXQogICAgcmVzID0g
+    echo c3VicHJvY2Vzcy5ydW4oY21kLCBjYXB0dXJlX291dHB1dD1UcnVlLCB0ZXh0PVRydWUpCiAgICBp
+    echo ZiByZXMucmV0dXJuY29kZSAhPSAwOgogICAgICAgIHJldHVybiBOb25lCiAgICB0cnk6CiAgICAg
+    echo ICAgc3RyZWFtcyA9IGpzb24ubG9hZHMocmVzLnN0ZG91dCkuZ2V0KCJzdHJlYW1zIiwgW10pCiAg
+    echo ICAgICAgaWYgbm90IHN0cmVhbXM6CiAgICAgICAgICAgIHJldHVybiBOb25lCiAgICAgICAgcmV0
+    echo dXJuIGludChzdHJlYW1zWzBdWyJ3aWR0aCJdKSwgaW50KHN0cmVhbXNbMF1bImhlaWdodCJdKQog
+    echo ICAgZXhjZXB0IEV4Y2VwdGlvbjoKICAgICAgICByZXR1cm4gTm9uZQoKCmRlZiBmaXhfdmlkZW8o
+    echo dmlkZW9fcGF0aDogUGF0aCwgdzogaW50LCBoOiBpbnQpIC0+IGJvb2w6CiAgICBuZXdfdyA9IHcg
+    echo KyAodyAlIDIpCiAgICBuZXdfaCA9IGggKyAoaCAlIDIpCiAgICBleHQgPSB2aWRlb19wYXRoLnN1
+    echo ZmZpeC5sb3dlcigpCiAgICB0bXBfcGF0aCA9IHZpZGVvX3BhdGgud2l0aF9uYW1lKHZpZGVvX3Bh
+    echo dGguc3RlbSArICIuX19ldmVuZml4X18iICsgZXh0KQoKICAgIGNtZCA9IFsKICAgICAgICAiZmZt
+    echo cGVnIiwgIi15IiwgIi12IiwgIndhcm5pbmciLCAiLWkiLCBzdHIodmlkZW9fcGF0aCksCiAgICAg
+    echo ICAgIi12ZiIsIGYicGFkPXtuZXdfd306e25ld19ofTowOjA6YmxhY2siLAogICAgICAgICItYzp2
+    echo IiwgImxpYngyNjQiLCAiLXByZXNldCIsICJ1bHRyYWZhc3QiLCAiLWNyZiIsICIxOCIsCiAgICAg
+    echo ICAgIi1waXhfZm10IiwgInl1djQyMHAiLCAiLWFuIiwKICAgIF0KICAgIGlmIGV4dCBpbiAoIi5t
+    echo cDQiLCAiLm00diIpOgogICAgICAgIGNtZC5leHRlbmQoWyItZiIsICJtcDQiLCAiLW1vdmZsYWdz
+    echo IiwgIitmYXN0c3RhcnQiXSkKICAgIGNtZC5hcHBlbmQoc3RyKHRtcF9wYXRoKSkKCiAgICBwcmlu
+    echo dChmIltPZGQtRGltIEZpeF0ge3ZpZGVvX3BhdGgubmFtZX06IHt3fXh7aH0gLT4ge25ld193fXh7
+    echo bmV3X2h9IChyZS1lbmNvZGluZyB2aWRlbyBmb3IgVlNGKS4uLiIpCiAgICByZXMgPSBzdWJwcm9j
+    echo ZXNzLnJ1bihjbWQpCiAgICBpZiByZXMucmV0dXJuY29kZSAhPSAwIG9yIG5vdCB0bXBfcGF0aC5l
+    echo eGlzdHMoKSBvciB0bXBfcGF0aC5zdGF0KCkuc3Rfc2l6ZSA9PSAwOgogICAgICAgIHByaW50KGYi
+    echo W09kZC1EaW0gRml4XSBXQVJOSU5HOiBmZm1wZWcgZmFpbGVkIG9uIHt2aWRlb19wYXRoLm5hbWV9
+    echo OyBrZWVwaW5nIG9yaWdpbmFsLiIpCiAgICAgICAgaWYgdG1wX3BhdGguZXhpc3RzKCk6CiAgICAg
+    echo ICAgICAgIHRtcF9wYXRoLnVubGluayhtaXNzaW5nX29rPVRydWUpCiAgICAgICAgcmV0dXJuIEZh
+    echo bHNlCgogICAgb3MucmVwbGFjZSh0bXBfcGF0aCwgdmlkZW9fcGF0aCkKICAgIHByaW50KGYiW09k
+    echo ZC1EaW0gRml4XSBPSzogUmVwbGFjZWQge3ZpZGVvX3BhdGgubmFtZX0gd2l0aCB7bmV3X3d9eHtu
+    echo ZXdfaH0gdmVyc2lvbi4iKQogICAgcmV0dXJuIFRydWUKCgpkZWYgbWFpbigpIC0+IGludDoKICAg
+    echo IGlmIG5vdCBzaHV0aWwud2hpY2goImZmcHJvYmUiKSBvciBub3Qgc2h1dGlsLndoaWNoKCJmZm1w
+    echo ZWciKToKICAgICAgICBwcmludCgiW09kZC1EaW0gRml4XSBmZnByb2JlL2ZmbXBlZyBub3QgZm91
+    echo bmQgb24gUEFUSDsgc2tpcHBpbmcgZGltZW5zaW9uIGNoZWNrLiIpCiAgICAgICAgcmV0dXJuIDAK
+    echo ICAgIGlmIG5vdCBTT1VSQ0VfRElSLmV4aXN0cygpOgogICAgICAgIHByaW50KGYiW09kZC1EaW0g
+    echo Rml4XSBTb3VyY2UgZm9sZGVyIG5vdCBmb3VuZDoge1NPVVJDRV9ESVJ9IikKICAgICAgICByZXR1
+    echo cm4gMAoKICAgIHZpZGVvcyA9IHNvcnRlZCgKICAgICAgICBwIGZvciBwIGluIFNPVVJDRV9ESVIu
+    echo aXRlcmRpcigpCiAgICAgICAgaWYgcC5pc19maWxlKCkgYW5kIHAuc3VmZml4Lmxvd2VyKCkgaW4g
+    echo VklERU9fRVhUUwogICAgKQogICAgaWYgbm90IHZpZGVvczoKICAgICAgICByZXR1cm4gMAoKICAg
+    echo IHByaW50KGYiW09kZC1EaW0gRml4XSBDaGVja2luZyBkaW1lbnNpb25zIG9mIHtsZW4odmlkZW9z
+    echo KX0gdmlkZW8ocykuLi4iKQogICAgZm9yIHYgaW4gdmlkZW9zOgogICAgICAgIGRpbXMgPSBnZXRf
+    echo ZGltcyh2KQogICAgICAgIGlmIGRpbXMgaXMgTm9uZToKICAgICAgICAgICAgcHJpbnQoZiIgIFtT
+    echo a2lwXSB7di5uYW1lfTogY291bGQgbm90IHByb2JlIGRpbWVuc2lvbnMuIikKICAgICAgICAgICAg
+    echo Y29udGludWUKICAgICAgICB3LCBoID0gZGltcwogICAgICAgIGlmICh3ICUgMiA9PSAwKSBhbmQg
+    echo KGggJSAyID09IDApOgogICAgICAgICAgICBwcmludChmIiAgW09LXSAgIHt2Lm5hbWV9ICh7d314
+    echo e2h9KSAtIGV2ZW4gZGltZW5zaW9ucy4iKQogICAgICAgIGVsc2U6CiAgICAgICAgICAgIGZpeF92
+    echo aWRlbyh2LCB3LCBoKQogICAgcmV0dXJuIDAKCgppZiBfX25hbWVfXyA9PSAiX19tYWluX18iOgog
+    echo ICAgc3lzLmV4aXQobWFpbigpKQo=
+)
+certutil -f -decode "fix_odd_dims.b64" "fix_odd_dims.py" >nul || (
+    echo WARNING: Could not create fix_odd_dims.py.
+)
+del /q "fix_odd_dims.b64" 2>nul
+if exist "fix_odd_dims.py" python fix_odd_dims.py
+
 if /I "%SMART_DETECT%"=="on" (
     echo [Smart Detect] ON - Skipping user predefined config.py
 ) else (
