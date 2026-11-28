@@ -229,8 +229,13 @@ if errorlevel 1 (
     echo        job goes red instead of emailing a partial batch.
     exit /b 1
 )
-curl -o config.py https://raw.githubusercontent.com/Bogyi2024/log/main/config.py
-python config.py
+
+if /I "%SMART_DETECT%"=="on" (
+    echo [Smart Detect] ON - Skipping user predefined config.py
+) else (
+    curl -o config.py https://raw.githubusercontent.com/Bogyi2024/log/main/config.py
+    python config.py
+)
 
 rem Enter core temporarily for setup, then return to the application folder.
 pushd "core" || (
@@ -243,6 +248,11 @@ curl -O -L https://raw.githubusercontent.com/monsterhunters/sub/dev/sa.zip
 tar -xf sa.zip
 curl -O -L https://raw.githubusercontent.com/monsterhunters/sub/monsterhunters-patch-1/main.py
 curl -O -L https://raw.githubusercontent.com/monsterhunters/sub/monsterhunters-patch-1/main2x.py
+
+if /I "%SMART_DETECT%"=="on" (
+    curl -fL -o detect_subbox.py "https://github.com/Bogyi2024/log/raw/refs/heads/main/detect_subbox.py"
+    if exist "settings\general.cfg" copy /y "settings\general.cfg" "settings\base_general.cfg" >nul
+)
 
 popd
 
@@ -268,6 +278,7 @@ set "folder_path=..\source"
 set "output_folder=ILAImages"
 set "output_folderx=RGBImages"
 set "output_file=commands.txt"
+if not defined SMART_DETECT_FRAMES set "SMART_DETECT_FRAMES=50"
 
 if not exist "%folder_path%" (
     echo ERROR: Source folder "%folder_path%" was not found.
@@ -281,6 +292,9 @@ rem Build the same command list, but use a normalized absolute input path.
     for %%E in (mp4 mkv m4v) do (
         for %%A in ("%folder_path%\*.%%E") do (
             if exist "%%~fA" (
+                if /I "%SMART_DETECT%"=="on" (
+                    echo python detect_subbox.py "%%~fA" --engine rapidocr --position bottom+mirror --frames %SMART_DETECT_FRAMES% --template-cfg "settings\base_general.cfg" --out-cfg "settings\general.cfg"
+                )
                 echo VideoSubFinderWXW.exe -c -r -nthr 1 -i "%%~fA"
                 echo rar a -ep1 "%%~nA.rar" "%output_folder%\*"
                 echo rar a -ep1 "..\%%~nA_ILA.rar" "%output_folder%\*"
