@@ -1,4 +1,4 @@
-﻿import argparse
+import argparse
 import base64
 import json
 import os
@@ -29,6 +29,7 @@ KEYS_FILE = PROJECT_DIR / "gemini_keys.txt"
 
 DEFAULT_ENGINE = "rapidocr"
 DEFAULT_POSITION = "bottom+mirror"  # "bottom+mirror", "bottom", "auto", "both", "top"
+DEFAULT_MAX_LINES = 2
 DEFAULT_MODEL = "gemini-2.5-flash"
 AVAILABLE_MODELS = [
     "gemini-2.5-flash",
@@ -460,7 +461,7 @@ def _detect_band_with_rapidocr(
     xmax = int(np.clip(round(max(ln[3] for ln in best_stack)), 0, 1000))
     total_h = ymax - ymin
 
-    if line_count >= 2 and not (115 <= total_h <= 380):
+    if line_count >= 2 and not (115 <= total_h <= 460):
         line_count = 1
 
     center_x = (xmin + xmax) / 2.0
@@ -488,6 +489,7 @@ def detect_2line_with_rapidocr(
     ocr_engine=None,
     bottom_only: bool = False,
     position: str = DEFAULT_POSITION,
+    max_lines: int = DEFAULT_MAX_LINES,
 ) -> dict:
     """
     Fast local DBNet text detection using rapidocr-onnxruntime (text_detector only).
@@ -868,15 +870,19 @@ def update_vsf_cfg(
     return updates
 
 
-def compute_mirrored_top_band(ymin_norm: int, ymax_norm: int) -> tuple[int, int]:
+def compute_mirrored_top_band(
+    ymin_norm: int, ymax_norm: int, max_lines: int = DEFAULT_MAX_LINES
+) -> tuple[int, int]:
     """
-    Mirror a detected bottom 2-line subtitle band to the top of the frame.
-    Preserves the 2-line height and uses a clean top margin (3.5%..6.0%) matching VSF custom.cfg.
+    Mirror a detected bottom subtitle band to the top of the frame.
+    Preserves the band height (up to 280 for 2-line max, 380 for 3-line max)
+    and uses a clean top margin (3.5%..6.0%) matching VSF custom.cfg.
     """
-    band_h = max(160, min(280, ymax_norm - ymin_norm))
+    max_band_h = 380 if max_lines >= 3 else 280
+    band_h = max(160, min(max_band_h, ymax_norm - ymin_norm))
     bot_margin = max(0, 1000 - ymax_norm)
     top_ymin = max(35, min(60, bot_margin))
-    top_ymax = min(480, top_ymin + band_h)
+    top_ymax = min(500 if max_lines >= 3 else 480, top_ymin + band_h)
     return top_ymin, top_ymax
 
 
@@ -961,13 +967,16 @@ def _resolve_band_bounds(
     top_pad: int,
     bot_pad: int,
     log_fn: Callable[[str], None],
+    max_lines: int = DEFAULT_MAX_LINES,
 ) -> tuple[int, int, str]:
     med_ymin = int(round(float(np.median([h.box[0] for h in confirmed_cluster]))))
     med_ymax = int(round(float(np.median([h.box[2] for h in confirmed_cluster]))))
     is_top_sub = ((med_ymin + med_ymax) / 2.0) < 500.0
     region_label = "TOP" if is_top_sub else "BOTTOM"
+    max_lines = max(2, int(max_lines))
 
     if used_1line_fallback:
+        # 1-line dominant: expand to 2 lines max (never jump 1 -> 3 directly)
         same_half_2line = [
             h for h in two_line_hits
             if (((h.box[0] + h.box[2]) / 2.0) < 500.0) == is_top_sub
@@ -987,8 +996,28 @@ def _resolve_band_bounds(
                 ymax_norm = min(1000, int(round(med_ymax + line_h * 0.15)) + bot_pad)
                 log_fn(f"  [Auto-Expand BOTTOM] 1-line height={line_h} -> expanded upward for occasional 2nd line.")
     else:
-        ymin_norm = max(0, med_ymin - top_pad)
-        ymax_norm = min(1000, med_ymax + bot_pad)
+        detected_lines = max(2, int(round(float(np.median([h.line_count for h in confirmed_cluster])))))
+        target_lines = min(detected_lines + 1, max_lines)
+        extra_lines = max(0, target_lines - detected_lines)
+        if extra_lines > 0:
+            line_h = max(45.0, (med_ymax - med_ymin) / float(detected_lines))
+            if is_top_sub:
+                ymin_norm = max(0, med_ymin - top_pad)
+                ymax_norm = min(1000, int(round(med_ymax + line_h * (1.05 * extra_lines))) + bot_pad)
+                log_fn(
+                    f"  [Auto-Expand TOP] {detected_lines}-line detected (line_h={line_h:.0f}) -> "
+                    f"expanded downward +{extra_lines} line(s) (max_lines={max_lines})."
+                )
+            else:
+                ymin_norm = max(0, int(round(med_ymin - line_h * (1.05 * extra_lines))) - top_pad)
+                ymax_norm = min(1000, med_ymax + bot_pad)
+                log_fn(
+                    f"  [Auto-Expand BOTTOM] {detected_lines}-line detected (line_h={line_h:.0f}) -> "
+                    f"expanded upward +{extra_lines} line(s) (max_lines={max_lines})."
+                )
+        else:
+            ymin_norm = max(0, med_ymin - top_pad)
+            ymax_norm = min(1000, med_ymax + bot_pad)
 
     return ymin_norm, ymax_norm, region_label
 
@@ -1062,6 +1091,7 @@ def run_detection_pipeline(
     raw_pos = (position or DEFAULT_POSITION).lower().strip()
     mirror_top = raw_pos == "bottom+mirror"
     position = "bottom" if mirror_top else raw_pos
+    max_lines = max(2, int(max_lines))
     key_pool: GeminiKeyPool | None = None
     if engine in ("hybrid", "gemini"):
         keys = api_keys if api_keys is not None else load_saved_gemini_keys()
@@ -1081,8 +1111,8 @@ def run_detection_pipeline(
     if engine == "rapidocr":
         pos_desc = "BOTTOM + AUTO-MIRROR TOP" if mirror_top else position.upper()
         log_fn(
-            f"Engine: RapidOCR (Local, 0 API) | Position: {pos_desc} | "
-            f"2-Line Early Stop (with Smart 1-Line Auto-Expand fallback)"
+            f"Engine: RapidOCR (Local, 0 API) | Position: {pos_desc} | Max Lines: {max_lines} | "
+            f"2-Line Early Stop (with Smart Auto-Expand)"
         )
     elif engine == "hybrid":
         log_fn(f"Engine: Hybrid (RapidOCR + Gemini {model}) | Position: {position.upper()}")
@@ -1224,7 +1254,7 @@ def run_detection_pipeline(
 
             if bot_cluster:
                 bymin, bymax, _ = _resolve_band_bounds(
-                    bot_cluster, bot_2line, bot_1line_fb, Y_TOP_PAD_RAPIDOCR, Y_BOT_PAD_RAPIDOCR, log_fn
+                    bot_cluster, bot_2line, bot_1line_fb, Y_TOP_PAD_RAPIDOCR, Y_BOT_PAD_RAPIDOCR, log_fn, max_lines=max_lines
                 )
                 bcolor = analyze_subtitle_colors(video_path, bot_cluster)
                 bcfg = update_vsf_cfg(template_cfg, output_cfg, bymin, bymax, bcolor)
@@ -1245,7 +1275,7 @@ def run_detection_pipeline(
 
             if top_cluster:
                 tymin, tymax, _ = _resolve_band_bounds(
-                    top_cluster, top_2line, top_1line_fb, Y_TOP_PAD_RAPIDOCR, Y_BOT_PAD_RAPIDOCR, log_fn
+                    top_cluster, top_2line, top_1line_fb, Y_TOP_PAD_RAPIDOCR, Y_BOT_PAD_RAPIDOCR, log_fn, max_lines=max_lines
                 )
                 tcolor = analyze_subtitle_colors(video_path, top_cluster)
                 top_cfg_path = _derive_top_cfg_path(output_cfg)
@@ -1473,40 +1503,9 @@ def run_detection_pipeline(
         top_pad = Y_TOP_PAD_RAPIDOCR if engine == "rapidocr" else Y_TOP_PAD_VLM
         bot_pad = Y_BOT_PAD_RAPIDOCR if engine == "rapidocr" else Y_BOT_PAD_VLM
 
-        if used_1line_fallback:
-            med_ymin = int(round(float(np.median([h.box[0] for h in confirmed_cluster]))))
-            med_ymax = int(round(float(np.median([h.box[2] for h in confirmed_cluster]))))
-            y_center = (med_ymin + med_ymax) / 2.0
-            is_top_sub = y_center < 500.0
-            region_label = "TOP" if is_top_sub else "BOTTOM"
-
-            # Check if we also saw a single 2-line hit in the same half -> use its exact span!
-            same_half_2line = [
-                h for h in two_line_hits
-                if (((h.box[0] + h.box[2]) / 2.0) < 500.0) == is_top_sub
-            ]
-            if same_half_2line:
-                log_fn(f"  [Smart Merge] Combining 1-line cluster with 2-line hit in {region_label} region.")
-                ymin_norm = max(0, min(med_ymin, min(h.box[0] for h in same_half_2line)) - top_pad)
-                ymax_norm = min(1000, max(med_ymax, max(h.box[2] for h in same_half_2line)) + bot_pad)
-            else:
-                line_h = max(45, med_ymax - med_ymin)
-                if is_top_sub:
-                    # Top subtitles grow DOWNWARD when a 2nd line appears
-                    ymin_norm = max(0, int(round(med_ymin - line_h * 0.15)) - top_pad)
-                    ymax_norm = min(1000, int(round(med_ymax + line_h * 1.20)) + bot_pad)
-                    log_fn(f"  [Auto-Expand TOP] 1-line height={line_h} -> expanded downward for occasional 2nd line.")
-                else:
-                    # Bottom subtitles grow UPWARD when a 2nd line appears
-                    ymin_norm = max(0, int(round(med_ymin - line_h * 1.20)) - top_pad)
-                    ymax_norm = min(1000, int(round(med_ymax + line_h * 0.15)) + bot_pad)
-                    log_fn(f"  [Auto-Expand BOTTOM] 1-line height={line_h} -> expanded upward for occasional 2nd line.")
-        else:
-            med_ymin = int(round(float(np.median([h.box[0] for h in confirmed_cluster]))))
-            med_ymax = int(round(float(np.median([h.box[2] for h in confirmed_cluster]))))
-            region_label = "TOP" if ((med_ymin + med_ymax) / 2.0) < 500.0 else "BOTTOM"
-            ymin_norm = max(0, med_ymin - top_pad)
-            ymax_norm = min(1000, med_ymax + bot_pad)
+        ymin_norm, ymax_norm, region_label = _resolve_band_bounds(
+            confirmed_cluster, two_line_hits, used_1line_fallback, top_pad, bot_pad, log_fn, max_lines=max_lines
+        )
 
         px_x, px_w = 0, orig_w
         px_y = int((ymin_norm / 1000.0) * orig_h)
@@ -1520,7 +1519,7 @@ def run_detection_pipeline(
         top_result = None
         mirrored_band = None
         if mirror_top and region_label == "BOTTOM":
-            tymin, tymax = compute_mirrored_top_band(ymin_norm, ymax_norm)
+            tymin, tymax = compute_mirrored_top_band(ymin_norm, ymax_norm, max_lines=max_lines)
             mirrored_band = (tymin, tymax)
             top_cfg_path = _derive_top_cfg_path(output_cfg)
             tcfg_updates = update_vsf_cfg(template_cfg, top_cfg_path, tymin, tymax, color_info)
@@ -1563,6 +1562,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("video", nargs="?", help="Input video file")
     parser.add_argument("--engine", choices=["rapidocr", "hybrid", "gemini"], default=DEFAULT_ENGINE)
     parser.add_argument("--position", choices=["bottom+mirror", "bottom", "auto", "both", "top"], default=DEFAULT_POSITION, help="Subtitle position (default: auto)")
+    parser.add_argument("--max-lines", type=int, choices=[2, 3], default=DEFAULT_MAX_LINES, help="Max subtitle lines to capture (2 or 3, default: 2)")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--keys", default="")
     parser.add_argument("--frames", type=int, default=DEFAULT_FRAMES_PER_ROUND)
@@ -1580,7 +1580,7 @@ if __name__ == "__main__":
     video_input = args.video if args.video else input("Video file path: ").strip().strip('"')
     cli_keys = parse_api_keys(args.keys) if args.keys else None
     run_detection_pipeline(
-        video_input, engine=args.engine, position=args.position, api_keys=cli_keys, model=args.model,
+        video_input, engine=args.engine, position=args.position, max_lines=args.max_lines, api_keys=cli_keys, model=args.model,
         frames_per_round=args.frames, max_rounds=args.rounds,
         confirm_hits=args.hits, min_confidence=args.conf, resize_width=args.width,
         template_cfg=args.template_cfg, output_cfg=args.out_cfg,
