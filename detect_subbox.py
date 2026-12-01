@@ -498,7 +498,6 @@ def detect_2line_with_rapidocr(
     ocr_engine=None,
     bottom_only: bool = False,
     position: str = DEFAULT_POSITION,
-    max_lines: int = DEFAULT_MAX_LINES,
 ) -> dict:
     """
     Fast local DBNet text detection using rapidocr-onnxruntime (text_detector only).
@@ -1077,6 +1076,7 @@ def run_detection_pipeline(
     video_path: str,
     engine: str = DEFAULT_ENGINE,
     position: str = DEFAULT_POSITION,
+    max_lines: int = DEFAULT_MAX_LINES,
     api_keys: list[str] | None = None,
     model: str = DEFAULT_MODEL,
     frames_per_round: int = DEFAULT_FRAMES_PER_ROUND,
