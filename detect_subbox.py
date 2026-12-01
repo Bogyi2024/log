@@ -48,7 +48,7 @@ DEFAULT_MIN_CONFIDENCE = 0.75
 DEFAULT_RESIZE_WIDTH = 640
 GRID_TILE_WIDTH = 400
 FFMPEG_WORKERS = 6
-Y_CONSISTENCY_TOL = 75
+Y_CONSISTENCY_TOL = 32
 Y_TOP_PAD_RAPIDOCR = 3         # DBNet already unclips around text; keep top line tight
 Y_BOT_PAD_RAPIDOCR = 6
 Y_TOP_PAD_VLM = 12             # VLM boxes hug ink tightly; small safety margin for Burmese diacritics
@@ -437,7 +437,7 @@ def _detect_band_with_rapidocr(
         gap = ln[0] - prev[2]
         cx_prev, cx_curr = (prev[1] + prev[3]) / 2.0, (ln[1] + ln[3]) / 2.0
         horiz_overlap = min(prev[3], ln[3]) - max(prev[1], ln[1])
-        similar_height = (min(h_prev, h_curr) / max(h_prev, h_curr)) >= 0.50
+        similar_height = (min(h_prev, h_curr) / max(h_prev, h_curr)) >= 0.70
 
         if (
             similar_height
@@ -460,6 +460,15 @@ def _detect_band_with_rapidocr(
     ymax = int(np.clip(round(max(ln[2] for ln in best_stack)), 0, 1000))
     xmax = int(np.clip(round(max(ln[3] for ln in best_stack)), 0, 1000))
     total_h = ymax - ymin
+
+    # Reject vivid full-width graphic ad banners (e.g. bright red/colored promo strips)
+    sy0 = max(0, int((ymin / 1000.0) * full_h))
+    sy1 = min(full_h, int((ymax / 1000.0) * full_h))
+    if sy1 > sy0 + 4:
+        strip_hsv = cv2.cvtColor(img[sy0:sy1, :], cv2.COLOR_BGR2HSV)
+        high_sat_ratio = float(np.mean((strip_hsv[:, :, 1] >= 150) & (strip_hsv[:, :, 2] >= 60)))
+        if high_sat_ratio >= 0.35:
+            return {"found": False, "line_count": 0, "confidence": 0.0, "region": region_name}
 
     if line_count >= 2 and not (115 <= total_h <= 460):
         line_count = 1
