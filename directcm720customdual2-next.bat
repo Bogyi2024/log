@@ -342,6 +342,7 @@ set "output_folder=ILAImages"
 set "output_folderx=RGBImages"
 set "output_file=commands.txt"
 if not defined SMART_DETECT_FRAMES set "SMART_DETECT_FRAMES=50"
+if not defined MAX_LINES set "MAX_LINES=2"
 
 if not exist "%folder_path%" (
     echo ERROR: Source folder "%folder_path%" was not found.
@@ -356,7 +357,7 @@ rem Build the same command list, but use a normalized absolute input path.
         for %%A in ("%folder_path%\*.%%E") do (
             if exist "%%~fA" (
                 if /I "%SMART_DETECT%"=="on" (
-                    echo python detect_subbox.py "%%~fA" --engine rapidocr --position bottom+mirror --frames %SMART_DETECT_FRAMES% --template-cfg "settings\base_general.cfg" --out-cfg "settings\general.cfg"
+                    echo python detect_subbox.py "%%~fA" --engine rapidocr --position bottom+mirror --frames %SMART_DETECT_FRAMES% --max-lines %MAX_LINES% --template-cfg "settings\base_general.cfg" --out-cfg "settings\general.cfg"
                 )
                 echo VideoSubFinderWXW.exe -c -r -nthr 1 -i "%%~fA"
                 echo rar a -ep1 "%%~nA.rar" "%output_folder%\*"
@@ -384,31 +385,54 @@ rem --- Optional split ratios (workflow inputs SPLIT_RATIO / SPLIT_RATIO_LOWER) 
 rem patch_split.py rewrites cropx.py only when those variables hold a valid ratio
 rem such as 2/3 or 0.6. Empty or invalid = no change (cropx.py keeps its 1/2 split).
 > "patch_split.b64" (
-    echo IiIiCnBhdGNoX3NwbGl0LnB5IC0gb3B0aW9uYWwgc3BsaXQgcmF0aW9zIGZvciBjcm9weC5weSAo
-    echo c2V0IGJ5IHRoZSB3b3JrZmxvdykuCgogIFNQTElUX1JBVElPICAgICAgICB1cHBlciBsaW5lIGJv
-    echo dHRvbSBlZGdlIC8gZGVmYXVsdCBzcGxpdCAgKGUuZy4gMS8yLCAyLzMsIDAuNikKICBTUExJVF9S
-    echo QVRJT19MT1dFUiAgd2hlcmUgdGhlIGxvd2VyIGxpbmUgc3RhcnRzIChmcmFjdGlvbiBvZiBpbWFn
-    echo ZSBoZWlnaHQpCgpFbXB0eSBvciBpbnZhbGlkIHZhbHVlcyBjaGFuZ2Ugbm90aGluZyAoY3JvcHgu
-    echo cHkga2VlcHMgaXRzIDEvMiBiZWhhdmlvdXIpLgoiIiIKaW1wb3J0IG9zCmltcG9ydCByZQoKUEFU
-    echo SCA9ICJjcm9weC5weSIKCgpkZWYgcmF0aW8obmFtZSk6CiAgICByYXcgPSBvcy5lbnZpcm9uLmdl
-    echo dChuYW1lLCAiIikuc3RyaXAoKQogICAgbSA9IHJlLmZ1bGxtYXRjaChyIihcZCsoPzpcLlxkKyk/
-    echo KSg/Oi8oXGQrKD86XC5cZCspPykpPyIsIHJhdykKICAgIGlmIG5vdCBtOgogICAgICAgIHJldHVy
-    echo biBOb25lCiAgICBkZW4gPSBmbG9hdChtLmdyb3VwKDIpIG9yIDEpCiAgICBpZiBkZW4gPT0gMDoK
-    echo ICAgICAgICByZXR1cm4gTm9uZQogICAgdmFsdWUgPSBmbG9hdChtLmdyb3VwKDEpKSAvIGRlbgog
-    echo ICAgcmV0dXJuIHZhbHVlIGlmIDAgPCB2YWx1ZSA8IDEgZWxzZSBOb25lCgoKd2l0aCBvcGVuKFBB
-    echo VEgsIGVuY29kaW5nPSJ1dGYtOCIpIGFzIGhhbmRsZToKICAgIHRleHQgPSBoYW5kbGUucmVhZCgp
-    echo Cgp1cHBlciA9IHJhdGlvKCJTUExJVF9SQVRJTyIpCmxvd2VyID0gcmF0aW8oIlNQTElUX1JBVElP
-    echo X0xPV0VSIikKCmlmIHVwcGVyIGlzIG5vdCBOb25lOgogICAgdGV4dCwgbiA9IHJlLnN1Ym4ociJ6
-    echo XHMqPVxzKmhccyovXHMqMiIsICJ6ID0gaW50KGgqJXIpIiAlIHVwcGVyLCB0ZXh0KQogICAgcHJp
-    echo bnQoIlNQTElUX1JBVElPICVyOiBwYXRjaGVkICVkIHBsYWNlKHMpIiAlICh1cHBlciwgbikpCmVs
-    echo c2U6CiAgICBwcmludCgiU1BMSVRfUkFUSU86IGRlZmF1bHQgMS8yIikKCmlmIGxvd2VyIGlzIG5v
-    echo dCBOb25lOgogICAgdGV4dCwgbiA9IHJlLnN1Ym4ociJpbWdcLmNyb3BcKFwoMCxccyp6LFxzKncs
-    echo XHMqaFwpXCkiLAogICAgICAgICAgICAgICAgICAgICAgImltZy5jcm9wKCgwLCBpbnQoaColciks
-    echo IHcsIGgpKSIgJSBsb3dlciwgdGV4dCkKICAgIHByaW50KCJTUExJVF9SQVRJT19MT1dFUiAlcjog
-    echo cGF0Y2hlZCAlZCBwbGFjZShzKSIgJSAobG93ZXIsIG4pKQplbHNlOgogICAgcHJpbnQoIlNQTElU
-    echo X1JBVElPX0xPV0VSOiBub3Qgc2V0IChsb3dlciBzdGFydHMgYXQgdGhlIHNhbWUgc3BsaXQpIikK
-    echo CndpdGggb3BlbihQQVRILCAidyIsIGVuY29kaW5nPSJ1dGYtOCIpIGFzIGhhbmRsZToKICAgIGhh
-    echo bmRsZS53cml0ZSh0ZXh0KQo=
+    echo IiIiCnBhdGNoX3NwbGl0LnB5IC0gb3B0aW9uYWwgc3BsaXQgcmF0aW9zIC8gc21hcnQgZ2FwIHNw
+    echo bGl0IGZvciBjcm9weC5weSAoc2V0IGJ5IHRoZSB3b3JrZmxvdykuCgogIFNQTElUX1JBVElPICAg
+    echo ICAgICB1cHBlciBsaW5lIGJvdHRvbSBlZGdlIC8gZGVmYXVsdCBzcGxpdCAoZS5nLiAxLzIsIDIv
+    echo MywgMC42LCBvciAiYXV0byIpCiAgU1BMSVRfUkFUSU9fTE9XRVIgIHdoZXJlIHRoZSBsb3dlciBs
+    echo aW5lIHN0YXJ0cyAoZnJhY3Rpb24gb2YgaW1hZ2UgaGVpZ2h0KQogIE1BWF9MSU5FUyAgICAgICAg
+    echo ICAyIChkZWZhdWx0OiBrZWVwIDEvMiBzcGxpdCkgb3IgMyAoYXV0byBzbWFydCBnYXAgc3BsaXQg
+    echo d2hlbiBTUExJVF9SQVRJTyBpcyBlbXB0eSkKCkV4cGxpY2l0IG51bWVyaWMgU1BMSVRfUkFUSU8g
+    echo YWx3YXlzIHRha2VzIHByaW9yaXR5LgoiIiIKaW1wb3J0IG9zCmltcG9ydCByZQoKUEFUSCA9ICJj
+    echo cm9weC5weSIKCkhFTFBFUl9DT0RFID0gIiIiCmRlZiBfc21hcnRfeihpbWcsIGgpOgogICAgaWYg
+    echo aCA8IDEyOgogICAgICAgIHJldHVybiBpbnQoaCAvIDIpCiAgICB3LCBfID0gaW1nLnNpemUKICAg
+    echo IHB4ID0gbGlzdChpbWcuY29udmVydCgiTCIpLmdldGRhdGEoKSkKICAgIHkxID0gbWF4KDEsIGlu
+    echo dChoICogMC40MikpCiAgICB5MiA9IG1pbihoIC0gMSwgaW50KGggKiAwLjc1KSkKICAgIGlmIHky
+    echo IDw9IHkxOgogICAgICAgIHJldHVybiBpbnQoaCAvIDIpCiAgICBzY29yZXMgPSBbXQogICAgZm9y
+    echo IHkgaW4gcmFuZ2UoeTEsIHkyKToKICAgICAgICBvZmYgPSB5ICogdwogICAgICAgIHMgPSBzdW0o
+    echo YWJzKHB4W29mZiArIHhdIC0gcHhbb2ZmICsgeCAtIDJdKSBmb3IgeCBpbiByYW5nZSgyLCB3LCAy
+    echo KSkKICAgICAgICBzY29yZXMuYXBwZW5kKCh5LCBzKSkKICAgIGlmIG5vdCBzY29yZXM6CiAgICAg
+    echo ICAgcmV0dXJuIGludChoIC8gMikKICAgIG1pbl9zID0gbWluKHMgZm9yIF8sIHMgaW4gc2NvcmVz
+    echo KQogICAgdG9sID0gbWluX3MgKiAxLjE1ICsgMTAKICAgIGJlc3RfeXMgPSBbeSBmb3IgeSwgcyBp
+    echo biBzY29yZXMgaWYgcyA8PSB0b2xdCiAgICByZXR1cm4gYmVzdF95c1tsZW4oYmVzdF95cykgLy8g
+    echo Ml0gaWYgYmVzdF95cyBlbHNlIGludChoIC8gMikKCiIiIgoKCmRlZiByYXRpbyhuYW1lKToKICAg
+    echo IHJhdyA9IG9zLmVudmlyb24uZ2V0KG5hbWUsICIiKS5zdHJpcCgpCiAgICBtID0gcmUuZnVsbG1h
+    echo dGNoKHIiKFxkKyg/OlwuXGQrKT8pKD86LyhcZCsoPzpcLlxkKyk/KSk/IiwgcmF3KQogICAgaWYg
+    echo bm90IG06CiAgICAgICAgcmV0dXJuIE5vbmUKICAgIGRlbiA9IGZsb2F0KG0uZ3JvdXAoMikgb3Ig
+    echo MSkKICAgIGlmIGRlbiA9PSAwOgogICAgICAgIHJldHVybiBOb25lCiAgICB2YWx1ZSA9IGZsb2F0
+    echo KG0uZ3JvdXAoMSkpIC8gZGVuCiAgICByZXR1cm4gdmFsdWUgaWYgMCA8IHZhbHVlIDwgMSBlbHNl
+    echo IE5vbmUKCgp3aXRoIG9wZW4oUEFUSCwgZW5jb2Rpbmc9InV0Zi04IikgYXMgaGFuZGxlOgogICAg
+    echo dGV4dCA9IGhhbmRsZS5yZWFkKCkKCnJhd191cHBlciA9IG9zLmVudmlyb24uZ2V0KCJTUExJVF9S
+    echo QVRJTyIsICIiKS5zdHJpcCgpLmxvd2VyKCkKdXBwZXIgPSByYXRpbygiU1BMSVRfUkFUSU8iKQps
+    echo b3dlciA9IHJhdGlvKCJTUExJVF9SQVRJT19MT1dFUiIpCnRyeToKICAgIG1heF9saW5lcyA9IGlu
+    echo dChvcy5lbnZpcm9uLmdldCgiTUFYX0xJTkVTIiwgIjIiKS5zdHJpcCgpIG9yICIyIikKZXhjZXB0
+    echo IFZhbHVlRXJyb3I6CiAgICBtYXhfbGluZXMgPSAyCgp1c2Vfc21hcnQgPSAocmF3X3VwcGVyID09
+    echo ICJhdXRvIikgb3IgKHVwcGVyIGlzIE5vbmUgYW5kIHJhd191cHBlciA9PSAiIiBhbmQgbWF4X2xp
+    echo bmVzID49IDMpCgppZiB1cHBlciBpcyBub3QgTm9uZToKICAgIHRleHQsIG4gPSByZS5zdWJuKHIi
+    echo elxzKj1ccypoXHMqL1xzKjIiLCAieiA9IGludChoKiVyKSIgJSB1cHBlciwgdGV4dCkKICAgIHBy
+    echo aW50KCJTUExJVF9SQVRJTyAlcjogcGF0Y2hlZCAlZCBwbGFjZShzKSIgJSAodXBwZXIsIG4pKQpl
+    echo bGlmIHVzZV9zbWFydDoKICAgIGlmICJkZWYgX3NtYXJ0X3ooIiBub3QgaW4gdGV4dDoKICAgICAg
+    echo ICB0ZXh0ID0gSEVMUEVSX0NPREUgKyB0ZXh0CiAgICB0ZXh0LCBuID0gcmUuc3VibihyInpccyo9
+    echo XHMqaFxzKi9ccyoyIiwgInogPSBfc21hcnRfeihpbWcsIGgpIiwgdGV4dCkKICAgIHByaW50KCJT
+    echo UExJVF9SQVRJTyBhdXRvIChNQVhfTElORVM9JWQpOiBwYXRjaGVkICVkIHBsYWNlKHMpIHdpdGgg
+    echo X3NtYXJ0X3oiICUgKG1heF9saW5lcywgbikpCmVsc2U6CiAgICBwcmludCgiU1BMSVRfUkFUSU86
+    echo IGRlZmF1bHQgMS8yIChNQVhfTElORVM9JWQpIiAlIG1heF9saW5lcykKCmlmIGxvd2VyIGlzIG5v
+    echo dCBOb25lOgogICAgdGV4dCwgbiA9IHJlLnN1Ym4oCiAgICAgICAgciJpbWdcLmNyb3BcKFwoMCxc
+    echo cyp6LFxzKncsXHMqaFwpXCkiLAogICAgICAgICJpbWcuY3JvcCgoMCwgaW50KGgqJXIpLCB3LCBo
+    echo KSkiICUgbG93ZXIsCiAgICAgICAgdGV4dCwKICAgICkKICAgIHByaW50KCJTUExJVF9SQVRJT19M
+    echo T1dFUiAlcjogcGF0Y2hlZCAlZCBwbGFjZShzKSIgJSAobG93ZXIsIG4pKQplbHNlOgogICAgcHJp
+    echo bnQoIlNQTElUX1JBVElPX0xPV0VSOiBub3Qgc2V0IChsb3dlciBzdGFydHMgYXQgdGhlIHNhbWUg
+    echo c3BsaXQpIikKCndpdGggb3BlbihQQVRILCAidyIsIGVuY29kaW5nPSJ1dGYtOCIpIGFzIGhhbmRs
+    echo ZToKICAgIGhhbmRsZS53cml0ZSh0ZXh0KQo=
 )
 certutil -f -decode "patch_split.b64" "patch_split.py" >nul || (
     echo ERROR: Could not create patch_split.py.
